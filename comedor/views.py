@@ -1303,7 +1303,14 @@ class GestionPagosComedorView(SuperUserRequiredMixin, View):
     def get(self, request):
         pendientes = SolicitudPagoComedor.objects.filter(
             estado=SolicitudPagoComedor.PENDIENTE,
-        ).select_related('usuario')
+        ).select_related('usuario').annotate(
+            # Deuda actual de la familia (positivo = debe; negativo = a favor).
+            saldo_familia=Coalesce(
+                'usuario__cuenta_comedor__saldo',
+                Value(Decimal('0.00')),
+                output_field=DecimalField(max_digits=12, decimal_places=2),
+            ),
+        )
         resueltas = SolicitudPagoComedor.objects.exclude(
             estado=SolicitudPagoComedor.PENDIENTE,
         ).select_related('usuario', 'resuelto_por')[:20]
@@ -1503,6 +1510,8 @@ class EstadoCuentaComedorDetalleView(SuperUserRequiredMixin, ListView):
         context['familia'] = familia
         context['saldo'] = cuenta.saldo if cuenta else Decimal('0.00')
         context['hijos'] = familia.clientes.all()
+        # Si se llegó desde "Pagos de comedor", el "Volver" regresa ahí.
+        context['volver_a_pagos'] = self.request.GET.get('volver') == 'pagos'
         return context
 
     def handle_no_permission(self):

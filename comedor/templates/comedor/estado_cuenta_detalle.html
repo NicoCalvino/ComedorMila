@@ -8,9 +8,15 @@
 <div class="container my-5" style="max-width: 860px;">
 
     <div class="mb-4">
+        {% if volver_a_pagos %}
+        <a href="{% url 'gestion_pagos_comedor' %}" class="text-decoration-none text-muted fw-bold">
+            <i class="bi bi-arrow-left"></i> Volver a pagos de comedor
+        </a>
+        {% else %}
         <a href="{% url 'estado_cuentas_comedor' %}" class="text-decoration-none text-muted fw-bold">
             <i class="bi bi-arrow-left"></i> Volver a estados de cuenta
         </a>
+        {% endif %}
     </div>
 
     <div class="card border-0 shadow-sm rounded-4 mb-4">
@@ -85,11 +91,11 @@
     <nav class="mt-4">
         <ul class="pagination justify-content-center">
             {% if page_obj.has_previous %}
-            <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">Anterior</a></li>
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if volver_a_pagos %}&volver=pagos{% endif %}">Anterior</a></li>
             {% endif %}
             <li class="page-item disabled"><span class="page-link">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span></li>
             {% if page_obj.has_next %}
-            <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}">Siguiente</a></li>
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if volver_a_pagos %}&volver=pagos{% endif %}">Siguiente</a></li>
             {% endif %}
         </ul>
     </nav>

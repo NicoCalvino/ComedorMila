@@ -31,14 +31,25 @@
             <div class="table-responsive">
                 <table class="table align-middle">
                     <thead class="text-secondary">
-                        <tr><th>Fecha</th><th>Familia</th><th class="text-end">Monto</th><th class="text-center">Comprobante</th><th class="text-end">Acción</th></tr>
+                        <tr><th>Fecha</th><th>Familia</th><th class="text-end">Monto</th><th class="text-end">Deuda actual</th><th class="text-center">Comprobante</th><th class="text-end">Acción</th></tr>
                     </thead>
                     <tbody>
                         {% for p in pendientes %}
                         <tr>
                             <td class="small text-muted">{{ p.creado|date:"d/m/Y H:i" }}</td>
-                            <td class="fw-bold">{{ p.usuario }}</td>
+                            <td class="fw-bold">
+                                <a href="{% url 'estado_cuenta_comedor' p.usuario.pk %}?volver=pagos" class="text-reset" title="Ver estado de cuenta">{{ p.usuario }}</a>
+                            </td>
                             <td class="text-end fw-bold">$ {{ p.monto|floatformat:"0"|intcomma }}</td>
+                            <td class="text-end">
+                                {% if p.saldo_familia > 0 %}
+                                    <span class="text-danger fw-bold">$ {{ p.saldo_familia|floatformat:"0"|intcomma }}</span>
+                                {% elif p.saldo_familia < 0 %}
+                                    <span class="text-success">A favor $ {{ p.saldo_familia|floatformat:"0"|cut:"-"|intcomma }}</span>
+                                {% else %}
+                                    <span class="text-muted">Al día</span>
+                                {% endif %}
+                            </td>
                             <td class="text-center">
                                 {% if p.es_efectivo %}
                                     <span class="badge bg-warning text-dark"><i class="bi bi-cash me-1"></i>Efectivo</span>
@@ -94,7 +105,7 @@
                         {% for p in resueltas %}
                         <tr>
                             <td class="small text-muted">{{ p.resuelto_en|date:"d/m/Y H:i" }}</td>
-                            <td>{{ p.usuario }}{% if p.descripcion %}<div class="small text-muted fst-italic">{{ p.descripcion }}</div>{% endif %}</td>
+                            <td><a href="{% url 'estado_cuenta_comedor' p.usuario.pk %}?volver=pagos" class="text-reset" title="Ver estado de cuenta">{{ p.usuario }}</a>{% if p.descripcion %}<div class="small text-muted fst-italic">{{ p.descripcion }}</div>{% endif %}</td>
                             <td class="text-end">$ {{ p.monto|floatformat:"0"|intcomma }}{% if p.es_efectivo %} <span class="badge bg-light text-dark border">Efectivo</span>{% endif %}</td>
                             <td>
                                 {% if p.estado == 'APROBADO' %}
