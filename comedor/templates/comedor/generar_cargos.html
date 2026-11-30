@@ -87,6 +87,11 @@
             </div>
             {% endif %}
 
+            {% if resultado.bloqueado %}
+            <div class="alert alert-warning small">
+                En {{ resultado.periodo }} no se emite cargo mensual: el plan se cobra como vales diarios (cierre de año). No se cargó nada.
+            </div>
+            {% endif %}
             {% if resultado.omitidos %}
             <h6 class="fw-bold text-muted">Omitidos</h6>
             <ul class="text-muted small">

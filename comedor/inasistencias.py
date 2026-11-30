@@ -11,6 +11,10 @@ El padre puede avisar VARIAS ausencias de una sola vez, incluso de días futuros
 - Compensación según el plan: 5 días -> crédito de dinero = (precio_mensual /
   divisor) x porcentaje; 1 a 4 días -> un almuerzo a favor (ValeAFavor).
 - Constantes (porcentaje y divisor) de ConfiguracionComedor.
+- Si el día ya tenía un VALE DIARIO cargado (ej. cierre de año, cuando el plan
+  se cobra como vales diarios), se cancela ese vale y se devuelve lo cobrado en
+  lugar de la compensación del plan (si el vale era un almuerzo a favor, el
+  almuerzo vuelve a quedar disponible). Aviso tardío: sin devolución.
 """
 
 from datetime import time
@@ -91,6 +95,34 @@ def _compensar(cliente, inas):
         ValeAFavor.objects.create(cliente=cliente, inasistencia=inas)
 
 
+def _devolver_vale_del_dia(vale, inas):
+    """El día que se avisa ya tenía un vale diario cargado (ej. cierre de año,
+    donde el plan se cobra como vales diarios): en vez de la compensación del
+    plan se cancela el vale y se devuelve lo cobrado. Si el vale salió de un
+    almuerzo a favor, ese almuerzo vuelve a quedar disponible."""
+    from comedor.cargos import revertir_cargo_vale_diario
+
+    vale.cancelado = True
+    vale._skip_cargo = True  # la devolución se hace acá abajo, no por la señal
+    vale.save(update_fields=['cancelado'])
+
+    origen = ValeAFavor.objects.filter(vale_diario=vale).first()
+    if origen:
+        origen.usado = False
+        origen.fecha_uso = None
+        origen.vale_diario = None
+        origen.save(update_fields=['usado', 'fecha_uso', 'vale_diario'])
+        inas.resultado = Inasistencia.VALE_A_FAVOR
+        inas.save()
+        return
+
+    mov = revertir_cargo_vale_diario(vale)
+    inas.resultado = Inasistencia.DEVOLUCION
+    inas.monto_devuelto = -mov.monto if mov else Decimal('0.00')
+    inas.movimiento = mov
+    inas.save()
+
+
 def registrar_inasistencia_dia(cliente, fecha, ahora=None):
     """Registra la inasistencia de un día (hoy o futuro).
 
@@ -112,7 +144,13 @@ def registrar_inasistencia_dia(cliente, fecha, ahora=None):
             inas.resultado = Inasistencia.SIN_COMPENSACION
             inas.save()
         else:
-            _compensar(cliente, inas)
+            vale = ValeDiario.objects.filter(
+                cliente=cliente, fecha=fecha, cancelado=False,
+            ).first()
+            if vale:
+                _devolver_vale_del_dia(vale, inas)
+            else:
+                _compensar(cliente, inas)
 
     return {'fecha': fecha, 'resultado': inas.resultado, 'monto': inas.monto_devuelto}
 

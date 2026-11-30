@@ -22,6 +22,11 @@ from users.models import Perfil
 from comedor.models import CuentaComedor, MovimientoComedor, Precio
 from comedor.facturacion import facturacion_padre, planes_padre, precio_plan
 
+# Períodos en los que NO se emite el cargo mensual. Diciembre 2026: quedan
+# pocos días de clase y el plan se cobra como vales diarios (ver
+# comedor/vales_desde_plan.py).
+PERIODOS_SIN_CARGO_MENSUAL = {'2026-12'}
+
 # Orden lunes..viernes == weekday() 0..4
 _DIAS_PLAN = ('lunes', 'martes', 'miercoles', 'jueves', 'viernes')
 
@@ -125,6 +130,8 @@ def generar_cargos_familia(usuario, periodo, registrado_por=None, cuenta=None):
     ``motivo`` explica por qué no se creó ninguno (None si se creó al menos
     uno). Nunca modifica ni duplica un cargo ya emitido.
     """
+    if periodo in PERIODOS_SIN_CARGO_MENSUAL:
+        return [], 'periodo_sin_cargo'
     cuenta = cuenta or CuentaComedor.para(usuario)
     detalle = detalle_esperado(usuario)
     ya_cobrados = _hijos_ya_cobrados(cargos_del_periodo(cuenta, periodo), detalle)
@@ -168,6 +175,10 @@ def generar_cargos_mensuales(year, month, registrado_por=None):
     creados = []
     omitidos = []
     total_general = Decimal('0.00')
+
+    if periodo in PERIODOS_SIN_CARGO_MENSUAL:
+        return {'periodo': periodo, 'creados': [], 'omitidos': [],
+                'total': total_general, 'bloqueado': True}
 
     # Los usuarios desactivados (ej. cuentas duplicadas) no generan cargos.
     padres = Perfil.objects.filter(valemensual__isnull=False, is_active=True).distinct()
@@ -248,6 +259,8 @@ def desvios_del_periodo(year, month):
     plan) después de generar el mes.
     """
     periodo = f"{year:04d}-{month:02d}"
+    if periodo in PERIODOS_SIN_CARGO_MENSUAL:
+        return {'periodo': periodo, 'desvios': [], 'total_diferencia': Decimal('0.00')}
     usuarios = Perfil.objects.filter(valemensual__isnull=False, is_active=True).distinct()
     desvios = [d for d in (desvio_familia(u, periodo) for u in usuarios)
                if d['diferencia'] != 0]
